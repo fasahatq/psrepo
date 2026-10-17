@@ -505,17 +505,6 @@ export default function App() {
                   <Card>
                     <div className="p-5">
                       <div className="flex flex-wrap items-end gap-3">
-                        <div>
-                          <label className="text-[11px] font-bold uppercase text-slate-400">Source file</label>
-                          <select value={execFile} onChange={(e) => setExecFile(e.target.value)} disabled={runActive}
-                            className="mt-1 block w-64 rounded-xl border border-slate-200 p-2 text-sm">
-                            {(inbox || []).map((e) => (
-                              <option key={e.name} value={e.name}>
-                                {e.name} ({e.size_h}){e.kind === "reference" ? " — reference" : ""}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
                         <Btn className="bg-[#3680CE] text-white" disabled={runActive || execBusy || !execFile} onClick={execute}>
                           {runActive ? <><Loader2 size={14} className="mr-2 inline animate-spin" />Running…</>
                             : execBusy ? "Starting…"
