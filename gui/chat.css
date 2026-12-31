@@ -1,0 +1,17 @@
+.wordmark {display:flex;align-items:center;gap:10px;font-weight:680;font-size:20px;letter-spacing:-.6px;margin-bottom:18px}
+.wordmark span,.spark {display:grid;place-items:center;color:white;background:linear-gradient(140deg,#3469dc,#7554d3);border-radius:11px;width:34px;height:34px}
+.welcome {text-align:center;margin-top:clamp(6px,16vh,205px);position:relative}
+.welcome:before {content:"";pointer-events:none;position:absolute;inset:-12vh -10% -295px;background:radial-gradient(ellipse at 40% 50%,#dbedffb5,transparent 60%),radial-gradient(ellipse at 65% 50%,#e6deff91,transparent 55%);z-index:-1}
+.spark {margin:0 auto 20px;font-size:32px;width:52px;height:52px;border-radius:17px;box-shadow:0 6px 22px #4865c52e}
+.welcome h1 {font-size:clamp(26px,4vw,38px);line-height:1.18;letter-spacing:-1.45px;color:#1a2842;padding:0 0 18px}
+.st-key-composer {background:white;border-radius:24px!important;box-shadow:0 8px 32px #34447212,0 2px 6px #38478308;padding:17px!important}
+.st-key-composer textarea {font-size:17px!important}
+.st-key-composer p {font-size:13px;color:#50607c}
+.st-key-starters {padding:10px 8px}
+.st-key-starters button,.st-key-history button,.st-key-new button {justify-content:flex-start!important;text-align:left;padding:10px 14px!important;gap:11px}
+.st-key-new button {background:#e9edfc;color:#283e91;border:1px solid #dae1fb}
+.st-key-starters button:hover,.st-key-history button:hover {background:#eef3fc}
+.st-key-starters button span:first-child {color:#4764bd}
+.st-key-history button p {font-size:14px}
+[class*="st-key-bubble_"] {background:#edf1fc;border-radius:20px 20px 4px 20px;padding:12px 18px!important;max-width:90%!important}
+@media(max-width:640px){.welcome{margin-top:4vh}.st-key-starters{padding:0}.welcome:before{inset:-50px 0 -220px}}

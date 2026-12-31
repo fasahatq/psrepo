@@ -40,7 +40,7 @@ def setup_logging():
         datefmt="%Y-%m-%d %H:%M:%S",
         handlers=[
             logging.StreamHandler(sys.stdout),
-            logging.FileHandler(os.path.join(log_dir, "pipeline.log")),
+            logging.FileHandler(os.path.join(log_dir, "pipeline.log"), encoding="utf-8"),
         ]
     )
 

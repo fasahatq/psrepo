@@ -243,10 +243,11 @@ def _notify(callback, step: int, name: str, status: str, detail: str = ""):
 
 def run_pipeline(file_path: str, project_root: str = None,
                  sample_size: int = None, progress_callback=None,
-                 cancel_check=None):
+                 cancel_check=None, task="full"):
     """
     Run the full pipeline for a single file.
     Args:
+        task             : segmentation, msl or full (including space allocation)
         file_path        : path to the data file (in processing/)
         project_root     : root folder of the project
         sample_size      : if set, only use this many rows (useful for testing)
@@ -257,6 +258,8 @@ def run_pipeline(file_path: str, project_root: str = None,
                            boundary; when it returns True the run stops by
                            raising PipelineAborted. Used by the GUI Abort button.
     """
+    if task not in ("segmentation", "msl", "full"):
+        raise ValueError(f"Unknown task: {task}")
     if project_root is None:
         project_root = os.path.dirname(os.path.abspath(__file__))
 
@@ -265,7 +268,10 @@ def run_pipeline(file_path: str, project_root: str = None,
     llm_backend = os.getenv("LLM_BACKEND", "anthropic").strip().lower()
     local_model = os.getenv("LOCAL_LLM_MODEL", "gemma3:12b")
 
-    if llm_backend == "azure":
+    if llm_backend in ("groq", "openrouter"):
+        from agents.llm_client import chat_provider_settings
+        api_key, model = chat_provider_settings(llm_backend)
+    elif llm_backend == "azure":
         api_key = os.getenv("AZURE_OPENAI_API_KEY")
         model = os.getenv("AZURE_OPENAI_DEPLOYMENT", "gpt-4o")
     elif llm_backend == "gemini":
@@ -462,29 +468,28 @@ def run_pipeline(file_path: str, project_root: str = None,
     _log_segment_history(run_id, log_dir, labels)
 
     # ── Step 5: MSL Generation ────────────────────────────────────────────
-    _abort_point("MSL generation")
-    logger.info("Step 5/7 — MSL Generation")
-    _notify(progress_callback, 5, "MSL generation", "running")
-    sku_file = config.get("sku_file", "India_Synthetic_SKU_Data.csv")
-    sku_csv  = os.path.join(project_root, config.get("inbox_dir", "inbox"), sku_file)
-    msl_path = run_msl_from_df(df_out, sku_csv, output_dir,
-                               api_key=api_key, model=model, labels=labels)
-    if msl_path:
-        logger.info(f"MSL workbook saved: {msl_path}")
+    msl_path = None
+    if task != "segmentation":
+        _abort_point("MSL generation")
+        logger.info("Step 5/7 — MSL Generation")
+        _notify(progress_callback, 5, "MSL generation", "running")
+        sku_file = config.get("sku_file", "India_Synthetic_SKU_Data.csv")
+        sku_csv = os.path.join(project_root, config.get("inbox_dir", "inbox"), sku_file)
+        msl_path = run_msl_from_df(df_out, sku_csv, output_dir,
+                                   api_key=api_key, model=model, labels=labels)
+        if not msl_path:
+            logger.warning("MSL generation skipped (SKU file missing or no matching outlets)")
         _notify(progress_callback, 5, "MSL generation", "done",
-                detail=Path(msl_path).name)
-    else:
-        logger.warning("MSL generation skipped (SKU file missing or no matching outlets)")
-        _notify(progress_callback, 5, "MSL generation", "done", detail="skipped")
+                detail=Path(msl_path).name if msl_path else "skipped")
 
     # ── Step 6: Space Allocation ──────────────────────────────────────────
     # Runs before Outputs — it only depends on msl_path (step 5), not on anything
     # Outputs produces, so this order is a pure sequencing choice, not a data dependency.
-    _abort_point("space allocation")
-    logger.info("Step 6/7 — Space Allocation")
-    _notify(progress_callback, 6, "Space allocation", "running")
     space_alloc_path = None
-    if msl_path:
+    if task == "full" and msl_path:
+        _abort_point("space allocation")
+        logger.info("Step 6/7 — Space Allocation")
+        _notify(progress_callback, 6, "Space allocation", "running")
         try:
             space_alloc_path = run_space_allocation(
                 api_key=api_key,
@@ -495,10 +500,9 @@ def run_pipeline(file_path: str, project_root: str = None,
             logger.info(f"Space allocation workbook: {space_alloc_path}")
         except Exception as exc:
             logger.warning(f"Space allocation failed ({type(exc).__name__}: {exc}) — skipped")
-    else:
-        logger.warning("Space allocation skipped — no MSL file available")
-    _notify(progress_callback, 6, "Space allocation", "done",
-            detail=Path(space_alloc_path).name if space_alloc_path else "skipped")
+    if task == "full":
+        _notify(progress_callback, 6, "Space allocation", "done",
+                detail=Path(space_alloc_path).name if space_alloc_path else "skipped")
 
     # ── Step 7: Outputs and Inferences ────────────────────────────────────
     _abort_point("output generation")

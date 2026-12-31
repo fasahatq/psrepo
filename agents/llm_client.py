@@ -24,6 +24,10 @@ Backend is controlled by the LLM_BACKEND environment variable:
       Requires GEMINI_API_KEY in .env.
       Model is set via GEMINI_MODEL (default: gemini-1.5-pro).
 
+  LLM_BACKEND=groq
+      Uses Groq's OpenAI-compatible chat API. Configure GROQ_API_KEY and
+      optionally GROQ_MODEL (default: openai/gpt-oss-120b).
+
   LLM_BACKEND=vertex
       Uses Google Vertex AI (Gemini) via Application Default Credentials.
       Requires VERTEX_PROJECT and optionally VERTEX_LOCATION / VERTEX_MODEL.
@@ -40,6 +44,22 @@ import threading
 import logging
 
 logger = logging.getLogger("perfect_store.llm_client")
+
+
+CHAT_ENDPOINTS = {
+    "groq": "https://api.groq.com/openai/v1",
+    "openrouter": "https://openrouter.ai/api/v1",
+}
+
+
+def chat_provider_settings(backend):
+    """Read settings for the selected OpenAI-compatible cloud provider."""
+    prefix = backend.upper()
+    key = os.getenv(f"{prefix}_API_KEY")
+    if not key:
+        raise ValueError(f"Set {prefix}_API_KEY when LLM_BACKEND={backend}")
+    default_model = "nvidia/nemotron-3.5-super-vl" if backend == "openrouter" else "openai/gpt-oss-120b"
+    return key, os.getenv(f"{prefix}_MODEL", default_model)
 
 
 # ── Disk-level LLM response cache ─────────────────────────────────────────────
@@ -249,6 +269,8 @@ def call_llm(prompt: str, api_key: str, model: str,
                          local, azure, and Claude-on-Vertex have no equivalent).
     """
     backend     = os.getenv("LLM_BACKEND", "anthropic").strip().lower()
+    if backend in CHAT_ENDPOINTS:
+        api_key, model = chat_provider_settings(backend)
     max_retries = int(os.getenv("LLM_MAX_RETRIES", "3"))
     base_delay  = float(os.getenv("LLM_RETRY_BASE_DELAY", "5"))
 
@@ -270,6 +292,8 @@ def call_llm(prompt: str, api_key: str, model: str,
         try:
             if backend == "local":
                 result = _call_local(prompt, max_tokens, system_prompt)
+            elif backend in CHAT_ENDPOINTS:
+                result = _call_chat_provider(backend, prompt, api_key, model, max_tokens, system_prompt)
             elif backend == "azure":
                 result = _call_azure_openai(prompt, max_tokens, system_prompt)
             elif backend == "gemini":
@@ -301,6 +325,46 @@ def call_llm(prompt: str, api_key: str, model: str,
         logger.debug("LLM disk cache SET")
 
     return result
+
+
+# ── Groq (OpenAI-compatible chat completions) ────────────────────────────────
+
+def _call_chat_provider(backend: str, prompt: str, api_key: str, model: str, max_tokens: int,
+               system_prompt: str = None) -> str:
+    import ssl
+    import httpx
+    from openai import OpenAI
+
+    messages = []
+    if system_prompt:
+        messages.append({"role": "system", "content": system_prompt})
+    messages.append({"role": "user", "content": prompt})
+
+    options = {}
+    if backend == "openrouter" and model == "z-ai/glm-5.3:free":
+        # GLM uses the same completion budget for reasoning and the final JSON.
+        options["extra_body"] = {"reasoning": {"effort": "low"}}
+        max_tokens += 8192
+    elif backend == "openrouter" and model.split(":")[0] == "nvidia/nemotron-3.5-super-vl":
+        # These callers budget tokens for the final report text or JSON.
+        options["extra_body"] = {"reasoning": {"effort": "none"}}
+    with OpenAI(api_key=api_key, base_url=CHAT_ENDPOINTS[backend],
+                max_retries=0, http_client=httpx.Client(verify=ssl.create_default_context())) as client:
+        response = client.chat.completions.create(
+            model=model, messages=messages, max_completion_tokens=max_tokens, **options,
+        )
+    text = response.choices[0].message.content
+    if not text or not text.strip():
+        choice = response.choices[0]
+        usage = response.usage
+        details = getattr(usage, "completion_tokens_details", None)
+        raise ValueError(
+            f"{backend} returned an empty response (model={model}, "
+            f"provider={getattr(response, 'provider', None)}, finish={choice.finish_reason}, "
+            f"completion_tokens={getattr(usage, 'completion_tokens', None)}, "
+            f"reasoning_tokens={getattr(details, 'reasoning_tokens', None)})"
+        )
+    return text
 
 
 # ── Anthropic (cloud) ────────────────────────────────────────────────────────

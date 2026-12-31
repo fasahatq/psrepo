@@ -46,7 +46,7 @@ agents/                 one module per stage + llm_client, context_loader, watch
 context/
   project.md            Perfect Store framework + glossary (always loaded into prompts)
   agents/*.md           per-agent prompt context
-gui/                    Streamlit control panel — see gui/README.md
+gui/                    Streamlit chat — see gui/README.md
 config/config.json      column mapping, DQ thresholds, segmentation features
 scripts/                standalone helpers (sample data, synthetic SKU, audit/week-1 PDFs, trim)
 docs/                   architecture & solution decks (.pptx)
@@ -63,6 +63,19 @@ logs/                   DQ reports, priority narratives, pipeline.log  (git-igno
 ---
 
 ## Quick start
+
+On Windows, run these commands in PowerShell from the project directory.
+They use a project-local Python environment. Configure the selected provider
+in `.env` before starting the dashboard.
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+if (!(Test-Path .env)) { Copy-Item .env.template .env }
+.\.venv\Scripts\python.exe -m streamlit run gui/app.py
+```
+
+On macOS or Linux:
 
 ```bash
 python -m venv venv && source venv/bin/activate
@@ -88,8 +101,7 @@ python main.py generate-sample                     # write inbox/sample_cpg_data
 ./run_gui.sh            # or: venv/bin/streamlit run gui/app.py
 ```
 
-Opens a local dashboard at `http://localhost:8501` with a live Perfect Store
-wheel, per-step progress, streaming logs, and a browser for every run's outputs.
+Open http://localhost:8501 to run segmentation, generate must-stock lists and revisit saved chats.
 Details in [`gui/README.md`](gui/README.md).
 
 ---
@@ -149,8 +161,14 @@ Set `LLM_BACKEND` in `.env` (see `.env.template` for the full settings per backe
 | `anthropic` | Claude via Anthropic API | `ANTHROPIC_API_KEY` |
 | `azure` | Azure OpenAI Service | `AZURE_OPENAI_ENDPOINT` + `AZURE_OPENAI_API_KEY` + `AZURE_OPENAI_DEPLOYMENT` |
 | `gemini` | Gemini via Google AI API | `GEMINI_API_KEY` |
+| `openrouter` | OpenRouter chat completions, model selected by `OPENROUTER_MODEL` | `OPENROUTER_API_KEY` |
+| `groq` | Groq chat completions, default model `openai/gpt-oss-120b` | `GROQ_API_KEY` |
 | `vertex` | Gemini/Claude via Vertex AI | Application Default Credentials (`gcloud auth application-default login`) |
 | `local` | Ollama on localhost | none — `ollama pull gemma3:12b` |
+
+To use Groq, set `LLM_BACKEND=groq` and `GROQ_API_KEY` in your local `.env`.
+Use `GROQ_MODEL` to select another Groq chat model. To switch providers,
+change `LLM_BACKEND` and restart the application so it reads the new settings.
 
 If no backend is configured the pipeline still runs, falling back to rule-based
 DQ and narrative text.

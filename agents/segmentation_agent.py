@@ -534,6 +534,18 @@ def _clamp_label_words(label: str, min_words: int = 2, max_words: int = 4) -> st
     return label
 
 
+def _segmentation_system_prompt() -> str:
+    context = _ctx.build("segmentation")
+    if os.getenv("LLM_BACKEND", "").strip().lower() not in ("groq", "openrouter"):
+        return context
+    # Keep the business guidance used for inference. The full context also
+    # contains example reports, plotting code and implementation instructions.
+    sections = re.split(r"(?m)(?=^## )", context)
+    return "\n\n".join(section.strip() for section in sections if section.startswith(
+        ("## §1 ", "## §2 ", "## §3 ", "## §7 ", "## §8 ", "## 7. Key Metrics")
+    ))
+
+
 def label_segments_with_claude(
     profiles: List[dict],
     api_key: str,
@@ -547,6 +559,7 @@ def label_segments_with_claude(
                           "description": str, "action": str}}.
     """
     profiles_text = ""
+    compact = os.getenv("LLM_BACKEND", "").strip().lower() in ("groq", "openrouter")
     for p in profiles:
         profiles_text += f"\n### Cluster {p['cluster_id']} — {p['outlet_count']:,} outlets ({p['pct_of_total']}% of total)\n"
 
@@ -560,7 +573,9 @@ def label_segments_with_claude(
             profiles_text += f"- Avg Active Months: {p['avg_ACTIVE_MONTHS']:.1f}\n"
 
         for k, v in p.items():
-            if k.startswith("top_"):
+            if k.startswith("top_") and (not compact or k in (
+                "top_channel", "top_store_format", "top_Top City", "top_sector", "top_COHORT"
+            )):
                 col_name = k.replace("top_", "")
                 profiles_text += f"- {col_name}: {v}\n"
 
@@ -570,7 +585,7 @@ def label_segments_with_claude(
         # Context Enrichment pack — channel/occasion taxonomy, POI/GTM rollup
         context_pack = build_cluster_context_pack(p)
         pack_block = _context_pack_to_prompt_block(context_pack)
-        if pack_block:
+        if pack_block and not compact:
             profiles_text += pack_block + "\n"
 
         # Cluster Diagnosis extras — evidence for "why this segment exists"
@@ -625,7 +640,7 @@ Return ONLY a valid JSON array — no prose, no markdown fences. Each element mu
 """
 
     text = call_llm(prompt, api_key, model, max_tokens=3000,
-                    system_prompt=_ctx.build("segmentation"),
+                    system_prompt=_segmentation_system_prompt(),
                     response_schema=_build_cluster_label_schema())
     logger.info("Segment labels received from LLM.")
     labels = _parse_json_labels(text, len(profiles))
@@ -898,7 +913,7 @@ Return ONLY a JSON object, no prose, no markdown fences:
 """
     try:
         text = call_llm(prompt, api_key, model, max_tokens=400,
-                        system_prompt=_ctx.build("segmentation"))
+                        system_prompt=_segmentation_system_prompt())
         clean = re.sub(r'^```[a-zA-Z]*\s*', '', text.strip())
         clean = re.sub(r'\s*```$', '', clean.rstrip())
         data = json.loads(clean)
@@ -1185,7 +1200,7 @@ KPI        : ...
 Cover all 8 levers across the 6-8 actions: Portfolio, Merch & Space, Hero SKU Distribution, Picture of Success, Pricing & Promo, Occasion Activation, Demographic Targeting, Channel Partnership)
 """
     text = call_llm(prompt, api_key, model, max_tokens=max_tokens,
-                    system_prompt=_ctx.build("segmentation"))
+                    system_prompt=_segmentation_system_prompt())
     return _parse_rich_summary(text)
 
 
@@ -1471,7 +1486,7 @@ UNIVERSE AVERAGES:
 {context_block}"""
 
     text = call_llm(prompt, api_key, model, max_tokens=3200,
-                    system_prompt=_ctx.build("segmentation"))
+                    system_prompt=_segmentation_system_prompt())
     return _parse_cards(text, cluster_ids, labels)
 
 

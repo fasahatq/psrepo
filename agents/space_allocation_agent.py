@@ -766,8 +766,13 @@ if __name__ == "__main__":
         format="%(asctime)s  %(levelname)-7s  %(message)s",
     )
 
-    api_key = os.getenv("ANTHROPIC_API_KEY", "")
-    model   = os.getenv("CLAUDE_MODEL", "claude-sonnet-4-20250514")
+    backend = os.getenv("LLM_BACKEND", "").strip().lower()
+    if backend in ("groq", "openrouter"):
+        from agents.llm_client import chat_provider_settings
+        api_key, model = chat_provider_settings(backend)
+    else:
+        api_key = os.getenv("ANTHROPIC_API_KEY", "")
+        model = os.getenv("CLAUDE_MODEL", "claude-sonnet-4-20250514")
     msl     = sys.argv[1] if len(sys.argv) > 1 else None
 
     try:

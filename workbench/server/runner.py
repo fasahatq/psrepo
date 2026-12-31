@@ -108,7 +108,7 @@ class PipelineRunner:
         # previously only the in-memory SSE history had them, gone on restart.
         log_dir = os.path.join(PROJECT_ROOT, "logs")
         os.makedirs(log_dir, exist_ok=True)
-        file_handler = logging.FileHandler(os.path.join(log_dir, "pipeline.log"))
+        file_handler = logging.FileHandler(os.path.join(log_dir, "pipeline.log"), encoding="utf-8")
         file_handler.setLevel(logging.INFO)
         file_handler.setFormatter(logging.Formatter(
             "%(asctime)s | %(name)-30s | %(levelname)-5s | %(message)s",

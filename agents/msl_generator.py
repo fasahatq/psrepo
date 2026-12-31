@@ -911,7 +911,12 @@ def main():
     except ImportError:
         pass
     llm_backend = os.getenv("LLM_BACKEND", "anthropic").strip().lower()
-    if llm_backend == "azure":
+    if llm_backend in ("groq", "openrouter"):
+        if not __package__:
+            sys.path.insert(0, PROJECT_ROOT)
+        from agents.llm_client import chat_provider_settings
+        api_key, model = chat_provider_settings(llm_backend)
+    elif llm_backend == "azure":
         api_key = os.getenv("AZURE_OPENAI_API_KEY")
         model   = os.getenv("AZURE_OPENAI_DEPLOYMENT", "gpt-4o")
     elif llm_backend == "gemini":

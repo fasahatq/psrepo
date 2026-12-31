@@ -1,0 +1,16 @@
+[theme]
+base = "light"
+primaryColor = "#4058BC"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F3F5FB"
+textColor = "#18243B"
+borderColor = "#DDE3ED"
+showSidebarBorder = true
+baseRadius = "12px"
+buttonRadius = "12px"
+baseFontSize = 16
+headingFontWeights = [550, 550, 550, 550, 550, 550]
+
+[theme.sidebar]
+backgroundColor = "#F7F8FC"
+secondaryBackgroundColor = "#E6EBFA"

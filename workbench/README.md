@@ -43,7 +43,7 @@ Nav is three sections: **Market Workspace**, **Output Studio**, **Agent Hub**.
 | **Output Studio — Recommended assets** | each segment's "Merch & Space" Top Actions (chiller, POSM, planogram…) + KPI |
 | **Output Studio — Charts / Deliverables** | `charts/*.png` and all run files with download links |
 | **Agent Hub** | one card per `agents/*.py`; status from the last run, live during a run |
-| **Copilot** | `POST /api/copilot` → `agents.llm_client.call_llm`, grounded on the selected run's summary. Uses whatever `LLM_BACKEND` is set in `.env` (currently `vertex` / `gemini-2.5-flash`) |
+| **Copilot** | `POST /api/copilot` → `agents.llm_client.call_llm`, grounded on the selected run's summary. Uses the backend selected by `LLM_BACKEND` in `.env`. |
 | **Add data** | `POST /api/inbox` — multipart upload into `inbox/` |
 
 ## Requirements
@@ -58,7 +58,7 @@ Nav is three sections: **Market Workspace**, **Output Studio**, **Agent Hub**.
 - **No "market" field** in the data model — every run shows under *India*; the
   *Mexico* / *Brazil* workspaces are empty states.
 - **One** pipeline run at a time (`POST /api/runs` returns `409` if one is active).
-- Copilot needs valid Vertex ADC on the host.
+- Copilot uses the selected provider's credentials. For Groq, set `GROQ_API_KEY` in the project’s `.env`.
 - First deck preview for a run takes ~2–4 s (soffice conversion); then it's cached.
 
 ## API

@@ -3,7 +3,7 @@ through the pipeline's own LLM client (``agents.llm_client.call_llm``).
 
 Backend/model are resolved from the environment exactly the way
 ``pipeline.run_pipeline`` does, so the workbench Copilot uses whatever
-``LLM_BACKEND`` is configured (``vertex`` / ``gemini-2.5-flash`` here).
+``LLM_BACKEND`` is configured.
 """
 
 from __future__ import annotations
@@ -29,6 +29,10 @@ _SYSTEM = (
 
 def _resolve_model() -> tuple[str, str | None, str]:
     backend = os.getenv("LLM_BACKEND", "anthropic").strip().lower()
+    if backend in ("groq", "openrouter"):
+        from agents.llm_client import chat_provider_settings
+        key, model = chat_provider_settings(backend)
+        return backend, key, model
     if backend == "azure":
         return backend, os.getenv("AZURE_OPENAI_API_KEY"), os.getenv("AZURE_OPENAI_DEPLOYMENT", "gpt-4o")
     if backend == "gemini":
